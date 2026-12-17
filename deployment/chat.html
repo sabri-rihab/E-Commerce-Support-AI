@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Bot – chat test</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; display: flex; flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #f4f5f7; color: #1d2433;
+  }
+  header {
+    padding: 14px 20px; background: #fff; border-bottom: 1px solid #e3e6eb;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 17px; margin: 0; }
+  header small { color: #6b7385; }
+  #status { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: #eef0f3; }
+  #status.ok { background: #e3f6ea; color: #1c7a3e; }
+  #status.err { background: #fde8e8; color: #b42318; }
+
+  #chat { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 75%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; white-space: pre-wrap; }
+  .user { align-self: flex-end; background: #2f6fed; color: #fff; border-bottom-right-radius: 4px; }
+  .bot { align-self: flex-start; background: #fff; border: 1px solid #e3e6eb; border-bottom-left-radius: 4px; }
+  .meta { font-size: 12px; color: #8a91a1; margin-top: 6px; }
+  .placeholder { background: #fff4d6; color: #8a5a00; border-radius: 4px; padding: 0 3px; }
+
+  #examples { padding: 0 20px 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #examples button {
+    border: 1px solid #d5d9e0; background: #fff; border-radius: 99px;
+    padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  #examples button:hover { border-color: #2f6fed; color: #2f6fed; }
+
+  form { display: flex; gap: 10px; padding: 14px 20px; background: #fff; border-top: 1px solid #e3e6eb; }
+  input { flex: 1; padding: 12px 14px; font-size: 15px; border: 1px solid #d5d9e0; border-radius: 10px; }
+  input:focus { outline: 2px solid #2f6fed33; border-color: #2f6fed; }
+  form button {
+    padding: 0 20px; font-size: 15px; border: 0; border-radius: 10px;
+    background: #2f6fed; color: #fff; cursor: pointer;
+  }
+  form button:disabled { background: #a9bff2; cursor: wait; }
+  #clear { background: #eef0f3; color: #1d2433; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>E-Commerce Support Bot</h1>
+    <small>Qwen2.5-1.5B-Instruct + LoRA, served with vLLM</small>
+  </div>
+  <span id="status">checking server…</span>
+</header>
+
+<div id="chat"></div>
+
+<div id="examples">
+  <button>I want to cancel my order {{Order Number}}</button>
+  <button>How can I get a refund?</button>
+  <button>My package has not arrived yet</button>
+  <button>I forgot my password</button>
+  <button>Which payment methods do you accept?</button>
+</div>
+
+<form id="form">
+  <input id="input" placeholder="Write your question…" autocomplete="off">
+  <button type="submit" id="send">Send</button>
+  <button type="button" id="clear">Clear</button>
+</form>
+
+<script>
+  // vLLM server, reached through the SSH tunnel (PC port 8001 -> Vast.ai port 8000)
+  const API_URL = 'http://localhost:8001/v1';
+  const API_KEY = 'support-key-123';
+  const MODEL = 'support-bot';
+  const SYSTEM_PROMPT = "You are a helpful and polite customer support assistant for an e-commerce store. Answer the customer's request clearly and accurately.";
+
+  const chat = document.getElementById('chat');
+  const input = document.getElementById('input');
+  const send = document.getElementById('send');
+  const statusBadge = document.getElementById('status');
+
+  // the whole conversation is sent each time, so the bot remembers previous messages
+  let history = [{ role: 'system', content: SYSTEM_PROMPT }];
+
+  function escapeHtml(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function addMessage(role, text, meta) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    // highlight placeholders like {{Order Number}}
+    div.innerHTML = escapeHtml(text).replace(/\{\{(.*?)\}\}/g, '<span class="placeholder">{{$1}}</span>');
+    if (meta) {
+      const m = document.createElement('div');
+      m.className = 'meta';
+      m.textContent = meta;
+      div.appendChild(m);
+    }
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+  }
+
+  async function checkServer() {
+    try {
+      const r = await fetch(API_URL + '/models', { headers: { Authorization: 'Bearer ' + API_KEY } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      statusBadge.textContent = 'server online';
+      statusBadge.className = 'ok';
+    } catch (e) {
+      statusBadge.textContent = 'server offline (tunnel open? vllm running?)';
+      statusBadge.className = 'err';
+    }
+  }
+
+  async function ask(question) {
+    addMessage('user', question);
+    history.push({ role: 'user', content: question });
+    send.disabled = true;
+    const waiting = addMessage('bot', '…');
+    const start = performance.now();
+
+    try {
+      const r = await fetch(API_URL + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + API_KEY },
+        body: JSON.stringify({ model: MODEL, messages: history, max_tokens: 400, temperature: 0 }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error ? data.error.message : 'HTTP ' + r.status);
+
+      const answer = data.choices[0].message.content;
+      const seconds = ((performance.now() - start) / 1000).toFixed(2);
+      history.push({ role: 'assistant', content: answer });
+      waiting.remove();
+      addMessage('bot', answer, `${seconds} s · ${data.usage.completion_tokens} tokens`);
+    } catch (e) {
+      history.pop();
+      waiting.remove();
+      addMessage('bot', 'Error: ' + e.message);
+    }
+    send.disabled = false;
+    input.focus();
+  }
+
+  document.getElementById('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const question = input.value.trim();
+    if (!question || send.disabled) return;
+    input.value = '';
+    ask(question);
+  });
+
+  document.querySelectorAll('#examples button').forEach((b) =>
+    b.addEventListener('click', () => !send.disabled && ask(b.textContent))
+  );
+
+  document.getElementById('clear').addEventListener('click', () => {
+    history = [{ role: 'system', content: SYSTEM_PROMPT }];
+    chat.innerHTML = '';
+  });
+
+  checkServer();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "mode": "qlora",
+  "model_memory_gb": 1.59,
+  "peak_gpu_memory_gb": 3.55,
+  "train_time_min": 99.0,
+  "epochs_done": 8.0,
+  "best_eval_loss": 0.5223,
+  "trainable_params": 4358144
+}

@@ -1,0 +1,9 @@
+{
+  "mode": "lora",
+  "model_memory_gb": 3.09,
+  "peak_gpu_memory_gb": 4.21,
+  "train_time_min": 76.3,
+  "epochs_done": 8.0,
+  "best_eval_loss": 0.5182,
+  "trainable_params": 4358144
+}

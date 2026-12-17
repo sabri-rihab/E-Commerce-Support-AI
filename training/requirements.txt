@@ -1,0 +1,11 @@
+transformers
+trl
+peft
+datasets
+accelerate
+bitsandbytes
+pandas
+matplotlib
+sacrebleu
+rouge_score
+bert_score

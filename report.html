@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Commerce Support AI – project overview</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --border: #e2e5ea;
+    --text: #191919;
+    --text-2: #5f6673;
+    --grid: #eceef2;
+    --code-bg: #f3f4f7;
+    --accent: #257de0;
+    --lora: #257de0;
+    --qlora: #f47230;
+    --base: #00b894;
+    --single: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111214;
+      --surface: #191919;
+      --border: #2c2f35;
+      --text: #efefef;
+      --text-2: #9c9c9c;
+      --grid: #26282d;
+      --code-bg: #222429;
+      --accent: #338ced;
+      --lora: #338ced;
+      --qlora: #e76624;
+      --base: #00a888;
+      --single: #338ced;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 44px 0 4px; }
+  .lead { color: var(--text-2); margin: 0 0 20px; }
+  .hint { color: var(--text-2); font-size: 13px; margin: 0 0 14px; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--code-bg); border-radius: 8px; padding: 10px 12px; margin: 6px 0 10px; overflow-x: auto; white-space: pre; }
+  :not(pre) > code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+
+  /* ---------- key numbers ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .tile .num { font-size: 26px; font-weight: 650; letter-spacing: -0.5px; }
+  .tile .lbl { color: var(--text-2); font-size: 13px; }
+
+  /* ---------- pipeline ---------- */
+  .pipeline { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 34px 30px; }
+  .step {
+    position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; cursor: pointer; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .step:hover, .step:focus, .step.active { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .step .n { font-size: 12px; color: var(--accent); font-weight: 650; }
+  .step .t { font-weight: 620; margin: 2px 0 4px; }
+  .step .s { font-size: 12.5px; color: var(--text-2); }
+  .step .where { position: absolute; top: 10px; right: 10px; font-size: 10.5px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-2); }
+  .step::after { /* arrow to the next step */
+    content: "→"; position: absolute; right: -24px; top: 50%; transform: translateY(-50%);
+    color: var(--text-2); font-size: 18px;
+  }
+  .step:nth-child(5n)::after, .step:last-of-type::after { content: none; }
+  .step:nth-child(6)::before { /* the flow continues on the second row */
+    content: "↳"; position: absolute; left: -24px; top: 50%; transform: translateY(-50%); color: var(--text-2); font-size: 18px;
+  }
+
+  .popover {
+    position: absolute; z-index: 10; width: 580px; max-width: calc(100vw - 32px);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.18); padding: 14px 16px; display: none;
+    max-height: 70vh; overflow-y: auto; font-size: 13.5px;
+  }
+  .popover.open { display: block; }
+  .popover h3 { margin: 0 0 2px; font-size: 16px; }
+  .popover .file { color: var(--text-2); font-size: 12.5px; margin-bottom: 8px; }
+  .popover h4 { margin: 12px 0 2px; font-size: 13.5px; }
+  .popover ul { margin: 4px 0; padding-left: 18px; }
+  .popover table { border-collapse: collapse; margin: 6px 0; font-size: 12.5px; }
+  .popover td, .popover th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+
+  /* small schemas inside popovers */
+  .schema { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; font-size: 12px; }
+  .box { border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: var(--code-bg); }
+  .box.hl { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .stack { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+
+  /* ---------- where things run ---------- */
+  .infra { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+  .machine { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .machine h3 { margin: 0 0 6px; font-size: 15px; }
+  .machine ul { margin: 0; padding-left: 18px; font-size: 13.5px; }
+  .link { text-align: center; color: var(--text-2); font-size: 12.5px; }
+  .link .arrow { font-size: 22px; color: var(--text); }
+
+  /* ---------- charts ---------- */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .grid5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 10px; }
+  .card h3 { font-size: 14.5px; margin: 0 0 2px; }
+  .card .sub { color: var(--text-2); font-size: 12.5px; margin: 0 0 6px; }
+  .card svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .card svg text { fill: var(--text-2); font-size: 11px; }
+  .card svg .val { fill: var(--text); font-size: 11px; }
+  .card svg .grid { stroke: var(--grid); }
+  .card svg .axis { stroke: var(--border); }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-2); margin: 0 0 4px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+  details { font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
+  details table { border-collapse: collapse; margin-top: 4px; color: var(--text); }
+  details td, details th { padding: 2px 10px 2px 0; text-align: left; border-bottom: 1px solid var(--border); }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 20; display: none;
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 9px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0,0,0,.15);
+  }
+  .choice { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--lora); border-radius: 12px; padding: 14px 18px; }
+  .choice ul { margin: 6px 0 0; padding-left: 18px; }
+
+  @media (max-width: 900px) {
+    .pipeline { grid-template-columns: repeat(2, 1fr); }
+    .step::after, .step::before { display: none; }
+    .infra { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>E-Commerce Support AI</h1>
+<p class="lead">Fine-tuning <b>Qwen2.5-1.5B-Instruct</b> on the Bitext customer-support dataset with <b>LoRA</b> and <b>QLoRA</b>, then serving it with <b>vLLM</b>.</p>
+
+<div class="tiles">
+  <div class="tile"><div class="num">26,872</div><div class="lbl">conversations · 11 categories · 27 intents</div></div>
+  <div class="tile"><div class="num">0.28 %</div><div class="lbl">trainable weights with LoRA (4.36 M / 1.54 B)</div></div>
+  <div class="tile"><div class="num">6.7 → 30.9</div><div class="lbl">BLEU, base model → LoRA</div></div>
+  <div class="tile"><div class="num">−49 %</div><div class="lbl">model memory with QLoRA (3.09 → 1.59 GB)</div></div>
+  <div class="tile"><div class="num">0.68 s</div><div class="lbl">per answer with vLLM (3.94 s with generate)</div></div>
+</div>
+
+<!-- ======================= PIPELINE ======================= -->
+<h2>Pipeline</h2>
+<p class="hint">Hover (or click) a step to see the details: what was done, in which file, with which code.</p>
+
+<div class="pipeline" id="pipeline">
+  <div class="step" tabindex="0" data-d="raw"><span class="where">PC</span><div class="n">1</div><div class="t">Raw data</div><div class="s">Bitext CSV, 26,872 Q/A pairs</div></div>
+  <div class="step" tabindex="0" data-d="eda"><span class="where">PC</span><div class="n">2</div><div class="t">Exploration</div><div class="s">categories, intents, duplicates, inconsistencies</div></div>
+  <div class="step" tabindex="0" data-d="clean"><span class="where">PC</span><div class="n">3</div><div class="t">Cleaning &amp; tokenization</div><div class="s">text cleaning, Qwen tokenizer</div></div>
+  <div class="step" tabindex="0" data-d="conv"><span class="where">PC</span><div class="n">4</div><div class="t">Conversations</div><div class="s">System / User / Assistant + chat template</div></div>
+  <div class="step" tabindex="0" data-d="split"><span class="where">PC</span><div class="n">5</div><div class="t">Split 80 / 10 / 10</div><div class="s">stratified, no leakage</div></div>
+  <div class="step" tabindex="0" data-d="model"><span class="where">GPU</span><div class="n">6</div><div class="t">Load the model</div><div class="s">Qwen2.5-1.5B, architecture</div></div>
+  <div class="step" tabindex="0" data-d="lora"><span class="where">GPU</span><div class="n">7</div><div class="t">LoRA fine-tuning</div><div class="s">PEFT + TRL SFTTrainer, early stopping</div></div>
+  <div class="step" tabindex="0" data-d="qlora"><span class="where">GPU</span><div class="n">8</div><div class="t">QLoRA fine-tuning</div><div class="s">4-bit NF4 + LoRA</div></div>
+  <div class="step" tabindex="0" data-d="eval"><span class="where">GPU + PC</span><div class="n">9</div><div class="t">Evaluation</div><div class="s">BLEU, ROUGE, BERTScore, human, hallucinations</div></div>
+  <div class="step" tabindex="0" data-d="vllm"><span class="where">GPU + PC</span><div class="n">10</div><div class="t">Deployment</div><div class="s">vLLM API + chat interface</div></div>
+  <div class="popover" id="popover"></div>
+</div>
+
+<!-- ======================= DETAILS (shown in the popover) ======================= -->
+<template id="d-raw">
+  <h3>1 · Raw data</h3>
+  <div class="file"><code>data/Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv</code> · <code>notebook/eda.ipynb</code></div>
+  <table>
+    <tr><th>Column</th><th>Content</th></tr>
+    <tr><td><code>instruction</code></td><td>customer question (avg 8.7 words)</td></tr>
+    <tr><td><code>response</code></td><td>support answer (avg 104.8 words)</td></tr>
+    <tr><td><code>category</code></td><td>11 values (ACCOUNT, ORDER, REFUND…)</td></tr>
+    <tr><td><code>intent</code></td><td>27 values (cancel_order, get_refund…)</td></tr>
+    <tr><td><code>flags</code></td><td>language variation tags (typos, colloquial…)</td></tr>
+  </table>
+  <h4>Loaded with pandas and Hugging Face Datasets</h4>
+<pre>df = pd.read_csv('../data/Bitext_...csv')
+dataset = load_dataset('csv', data_files='../data/Bitext_...csv')['train']</pre>
+  Answers use placeholders instead of real data: <code>{{Order Number}}</code>, <code>{{Website URL}}</code>…
+</template>
+
+<template id="d-eda">
+  <h3>2 · Exploration &amp; inconsistencies</h3>
+  <div class="file"><code>notebook/eda.ipynb</code></div>
+  <table>
+    <tr><th>Check</th><th>Code</th><th>Result</th></tr>
+    <tr><td>duplicated rows</td><td><code>df.duplicated().sum()</code></td><td>0</td></tr>
+    <tr><td>missing values</td><td><code>df.isna().sum()</code></td><td>0</td></tr>
+    <tr><td>empty texts</td><td><code>(df[col].str.strip() == "").sum()</code></td><td>0</td></tr>
+    <tr><td>repeated questions</td><td><code>question.duplicated().sum()</code></td><td>2,501</td></tr>
+    <tr><td>question with 2+ intents</td><td><code>groupby(question)['intent'].nunique()</code></td><td>0</td></tr>
+    <tr><td>category per intent</td><td><code>groupby('intent')['category'].nunique()</code></td><td>always 1</td></tr>
+    <tr><td>broken placeholders</td><td>single <code>{</code> or <code>}</code> left</td><td>11 answers</td></tr>
+  </table>
+  <h4>Categories and intents</h4>
+<pre>df['category'].value_counts().plot(kind='barh')
+df['intent'].value_counts().plot(kind='barh')</pre>
+  The 2,501 repeated questions (same text, different answers) are handled in the split (step 5).
+</template>
+
+<template id="d-clean">
+  <h3>3 · Cleaning &amp; tokenization</h3>
+  <div class="file"><code>notebook/cleaning.ipynb</code> → <code>clean_text()</code>, <code>tokenize_text()</code></div>
+  <h4>Text cleaning (each step of <code>clean_text</code>)</h4>
+  <table>
+    <tr><th>Step</th><th>Code</th></tr>
+    <tr><td>lowercase</td><td><code>text.lower()</code></td></tr>
+    <tr><td>trim spaces at both ends</td><td><code>text.strip()</code></td></tr>
+    <tr><td>remove HTML tags</td><td><code>str.replace(r'&lt;[^&gt;]+&gt;', '')</code></td></tr>
+    <tr><td>remove URLs</td><td><code>str.replace(r'https?://\S+|www\.\S+', '')</code></td></tr>
+    <tr><td>remove special characters</td><td><code>str.replace(r'[^a-zA-ZÀ-ÿ0-9\s]', ' ')</code></td></tr>
+    <tr><td>normalize white spaces</td><td><code>str.replace(r'\s+', ' ')</code></td></tr>
+  </table>
+  <h4>Qwen tokenizer</h4>
+<pre>tokenizer = AutoTokenizer.from_pretrained('Qwen/Qwen2.5-1.5B-Instruct')
+tokenizer.tokenize('I want to cancel my order {{Order Number}}')
+# ['I', 'Ġwant', 'Ġto', 'Ġcancel', 'Ġmy', 'Ġorder', 'Ġ{{', 'Order', 'ĠNumber', '}}']</pre>
+  <ul>
+    <li>Byte-level BPE, <b>151,665</b> tokens; <code>Ġ</code> = a space before the word</li>
+    <li>special tokens: <code>&lt;|im_start|&gt;</code>, <code>&lt;|im_end|&gt;</code>, <code>&lt;|endoftext|&gt;</code></li>
+    <li>new columns: <code>instruction_tokens</code>, <code>instruction_token_ids</code>, <code>response_tokens</code>, <code>response_token_ids</code></li>
+  </ul>
+  The cleaned text is used for the analysis. Training uses the <b>original text</b>, so the model learns well-written answers (capitals, punctuation, placeholders).
+</template>
+
+<template id="d-conv">
+  <h3>4 · Conversations &amp; chat template</h3>
+  <div class="file"><code>notebook/cleaning.ipynb</code> → <code>build_conversation()</code> → <code>data/conversations.jsonl</code></div>
+  <div class="schema">
+    <div class="stack">
+      <span class="box">system: "You are a helpful and polite customer support assistant…"</span>
+      <span class="box">user: instruction</span>
+      <span class="box hl">assistant: response (what the model learns)</span>
+    </div>
+  </div>
+  <h4>Chat template (<code>apply_chat_template</code>)</h4>
+<pre>&lt;|im_start|&gt;system
+You are a helpful and polite customer support assistant...&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+question about cancelling order {{Order Number}}&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+I've understood you have a question regarding canceling order...&lt;|im_end|&gt;</pre>
+  <h4>Tokens per conversation</h4>
+  mean <b>174</b> · median <b>154</b> · max <b>529</b> → <code>max_length=1024</code> in training cuts nothing.
+</template>
+
+<template id="d-split">
+  <h3>5 · Train / Validation / Test</h3>
+  <div class="file"><code>notebook/split.ipynb</code> → <code>data/train.jsonl</code>, <code>validation.jsonl</code>, <code>test.jsonl</code></div>
+<pre># 1. group repeated questions
+df['user_key'] = df['messages'].apply(lambda m: m[1]['content'].lower().strip())
+keys = df.drop_duplicates('user_key')[['user_key', 'intent']]
+
+# 2. split the unique questions, same intent proportions everywhere
+train_keys, temp_keys = train_test_split(keys, test_size=0.2, stratify=keys['intent'], random_state=42)
+val_keys, test_keys = train_test_split(temp_keys, test_size=0.5, stratify=temp_keys['intent'], random_state=42)</pre>
+  <table>
+    <tr><th>Split</th><th>Rows</th><th>Share</th></tr>
+    <tr><td>train</td><td>21,510</td><td>80.0 %</td></tr>
+    <tr><td>validation</td><td>2,667</td><td>9.9 %</td></tr>
+    <tr><td>test</td><td>2,695</td><td>10.0 %</td></tr>
+  </table>
+  <b>No leakage:</b> a question never appears in two splits (checked: 0 overlap).
+</template>
+
+<template id="d-model">
+  <h3>6 · Load and analyse the model</h3>
+  <div class="file"><code>training/load_model.py</code> · Vast.ai, RTX 5090</div>
+<pre>model = AutoModelForCausalLM.from_pretrained('Qwen/Qwen2.5-1.5B-Instruct',
+                                             dtype=torch.bfloat16, device_map='cuda')</pre>
+  <h4>Decoder-only Transformer (one of the 28 blocks)</h4>
+  <div class="schema">
+    <span class="box">tokens + RoPE positions</span> →
+    <span class="box">RMSNorm</span> →
+    <span class="box hl">Self-attention<br>q · k · v · o</span> →
+    <span class="box">RMSNorm</span> →
+    <span class="box">MLP 1536→8960→1536</span> →
+    <span class="box">next token</span>
+  </div>
+  <table>
+    <tr><td>parameters</td><td>1.54 B</td><td>layers</td><td>28</td></tr>
+    <tr><td>hidden size</td><td>1536</td><td>FFN size</td><td>8960</td></tr>
+    <tr><td>query heads</td><td>12</td><td>key/value heads</td><td>2 (GQA)</td></tr>
+    <tr><td>vocabulary</td><td>151,936</td><td>context</td><td>32,768</td></tr>
+    <tr><td>memory (bf16)</td><td>3.09 GB</td><td></td><td></td></tr>
+  </table>
+  <h4>Attention layers</h4>
+  <code>q_proj</code> 1536→1536 · <code>k_proj</code> 1536→256 · <code>v_proj</code> 1536→256 · <code>o_proj</code> 1536→1536.
+  k and v are small because 12 query heads share 2 key/value heads.
+</template>
+
+<template id="d-lora">
+  <h3>7 · LoRA fine-tuning</h3>
+  <div class="file"><code>training/train.py lora</code> · 76 min · RTX 5090</div>
+  <h4>Idea: freeze W, train two small matrices</h4>
+  <div class="schema">
+    <span class="box">x</span> →
+    <span class="box">W (frozen, 1536×1536)</span> + <span class="box hl">B (1536×16) · A (16×1536)</span> → <span class="box">output</span>
+  </div>
+<pre>lora_config = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
+                         target_modules=['q_proj', 'k_proj', 'v_proj', 'o_proj'],
+                         task_type='CAUSAL_LM')
+model = get_peft_model(model, lora_config)   # 4,358,144 trainable (0.28 %)</pre>
+<pre>trainer = SFTTrainer(model=model, args=SFTConfig(num_train_epochs=10, learning_rate=2e-4,
+                     per_device_train_batch_size=8, gradient_accumulation_steps=2,
+                     eval_strategy='epoch', load_best_model_at_end=True, bf16=True, ...),
+                     callbacks=[EarlyStoppingCallback(early_stopping_patience=2)], ...)</pre>
+  <ul>
+    <li><b>Early stopping</b>: validation loss best at epoch 6 (0.5182), worse at 7 and 8 → stopped after epoch 8, epoch 6 kept</li>
+    <li>peak GPU memory 4.21 GB</li>
+    <li>saved: <code>outputs/lora/final_adapter</code> (adapters only, ~17 MB)</li>
+  </ul>
+</template>
+
+<template id="d-qlora">
+  <h3>8 · QLoRA fine-tuning</h3>
+  <div class="file"><code>training/train.py qlora</code> · 99 min · same LoRA settings</div>
+<pre>bnb_config = BitsAndBytesConfig(load_in_4bit=True,
+                                bnb_4bit_quant_type='nf4',             # NormalFloat 4-bit
+                                bnb_4bit_use_double_quant=True,        # quantize the scales too
+                                bnb_4bit_compute_dtype=torch.bfloat16) # compute in bf16
+model = AutoModelForCausalLM.from_pretrained(model_name, quantization_config=bnb_config)
+model = prepare_model_for_kbit_training(model)</pre>
+  <table>
+    <tr><th>Precision</th><th>Bytes / weight</th><th>Qwen 1.5B</th></tr>
+    <tr><td>FP32</td><td>4</td><td>~6.2 GB</td></tr>
+    <tr><td>FP16 / BF16</td><td>2</td><td>~3.1 GB</td></tr>
+    <tr><td>INT4 / NF4</td><td>0.5</td><td><b>1.59 GB</b> (measured)</td></tr>
+  </table>
+  <ul>
+    <li><b>NF4</b>: 16 levels placed like a normal distribution, like the weights → less error than plain INT4</li>
+    <li><b>Double quantization</b>: the per-block scaling constants are quantized too</li>
+    <li>result: model −49 % memory, training peak 3.55 GB (vs 4.21), but +30 % time (4-bit ↔ bf16 conversions)</li>
+    <li>best validation loss 0.5223 at epoch 6, stopped after epoch 8</li>
+  </ul>
+</template>
+
+<template id="d-eval">
+  <h3>9 · Evaluation</h3>
+  <div class="file"><code>training/test_model.py</code> · <code>training/metrics.py</code> · <code>notebook/results.ipynb</code></div>
+  <ul>
+    <li><b>test_model.py</b>: the same 100 test questions answered by base, LoRA and QLoRA</li>
+    <li><b>metrics.py</b>: BLEU (<code>sacrebleu</code>), ROUGE-1/2/L (<code>rouge_score</code>), BERTScore (<code>bert_score</code>)</li>
+    <li><b>results.ipynb</b>: tables, loss curves, automatic hallucination check, human evaluation sheet (pertinence, exactitude, cohérence, qualité)</li>
+  </ul>
+  <h4>Hallucination check</h4>
+<pre>invented = r'\d{3,}|https?://\S+|www\.\S+|\S+@\S+\.\w+|\$\s?\d+'
+# a detail is invented if it is in the answer but not in the question</pre>
+  <table>
+    <tr><th>Model</th><th>Invented details</th><th>Uses placeholders</th></tr>
+    <tr><td>base</td><td>1 (fake email + phone)</td><td>5 / 100</td></tr>
+    <tr><td>LoRA</td><td>0</td><td>47 / 100</td></tr>
+    <tr><td>QLoRA</td><td>0</td><td>52 / 100</td></tr>
+  </table>
+  Base model example: <i>"…email at contact@ecommercestore.com or by phone at +1-800-HELP-EACH"</i>.
+</template>
+
+<template id="d-vllm">
+  <h3>10 · Deployment with vLLM</h3>
+  <div class="file"><code>deployment/merge_model.py</code> · <code>vllm serve</code> · <code>deployment/api_test.py</code> · <code>benchmark_vllm.py</code> · <code>chat.html</code></div>
+<pre># 1. merge the LoRA adapters into the weights (vLLM serves one normal model)
+model = PeftModel.from_pretrained(base, 'outputs/lora/final_adapter').merge_and_unload()
+
+# 2. OpenAI-compatible API
+vllm serve final_model --served-model-name support-bot --port 8000 \
+    --api-key support-key-123 --max-model-len 2048 \
+    --gpu-memory-utilization 0.8 --allowed-origins '["http://localhost:5500"]'</pre>
+  <ul>
+    <li>endpoint <code>POST /v1/chat/completions</code>, protected by API key (401 without it)</li>
+    <li>PagedAttention + continuous batching → many requests at once</li>
+    <li>PC ↔ server: SSH tunnel <code>ssh -L 8001:localhost:8000</code></li>
+    <li><b>chat.html</b>: chat interface calling the API, keeps the conversation history</li>
+  </ul>
+  <table>
+    <tr><th>100 test questions</th><th>Total</th></tr>
+    <tr><td>HF <code>generate()</code>, one by one</td><td>394 s</td></tr>
+    <tr><td>vLLM, one by one</td><td>68 s</td></tr>
+    <tr><td>vLLM, 16 in parallel</td><td><b>4.6 s</b> (2,676 tokens/s)</td></tr>
+  </table>
+</template>
+
+<!-- ======================= WHERE THINGS RUN ======================= -->
+<h2>Where things run</h2>
+<p class="hint">Data preparation on the PC, everything that needs a GPU on a rented Vast.ai machine.</p>
+<div class="infra">
+  <div class="machine">
+    <h3>PC</h3>
+    <ul>
+      <li><code>notebook/eda · cleaning · split</code></li>
+      <li><code>notebook/results.ipynb</code> (comparison, human eval)</li>
+      <li><code>deployment/api_test.py</code>, <code>benchmark_vllm.py</code></li>
+      <li><code>deployment/chat.html</code> (browser)</li>
+    </ul>
+  </div>
+  <div class="link">
+    <div>files → (upload zip / scp)</div>
+    <div class="arrow">⇄</div>
+    <div>← results (scp)</div>
+    <div style="margin-top:6px">API ← SSH tunnel</div>
+  </div>
+  <div class="machine">
+    <h3>Vast.ai · RTX 5090 32 GB</h3>
+    <ul>
+      <li><code>load_model.py</code></li>
+      <li><code>train.py lora</code> → <code>train.py qlora</code></li>
+      <li><code>test_model.py</code> → <code>metrics.py</code></li>
+      <li><code>merge_model.py</code> → <code>vllm serve</code></li>
+    </ul>
+  </div>
+</div>
+
+<!-- ======================= DATA CHARTS ======================= -->
+<h2>Data</h2>
+<p class="hint">Hover the bars for exact values.</p>
+<div class="grid2">
+  <div class="card">
+    <h3>Conversations per category</h3>
+    <p class="sub">26,872 conversations, 11 categories</p>
+    <div id="ch-cat"></div>
+  </div>
+  <div class="card">
+    <h3>Tokens per conversation (with chat template)</h3>
+    <p class="sub">median 154 · max 529 · training max_length 1024</p>
+    <div id="ch-tok"></div>
+  </div>
+</div>
+
+<!-- ======================= TRAINING CHARTS ======================= -->
+<h2>Training: LoRA vs QLoRA</h2>
+<p class="hint">10 epochs maximum, early stopping with patience 2. Both stopped after epoch 8 and kept epoch 6.</p>
+<div class="grid2">
+  <div class="card">
+    <h3>Training loss per epoch (average)</h3>
+    <div class="legend"><span style="--c:var(--lora)">LoRA</span><span style="--c:var(--qlora)">QLoRA</span></div>
+    <div id="ch-train"></div>
+  </div>
+  <div class="card">
+    <h3>Validation loss per epoch</h3>
+    <div class="legend"><span style="--c:var(--lora)">LoRA</span><span style="--c:var(--qlora)">QLoRA</span></div>
+    <div id="ch-val"></div>
+  </div>
+</div>
+<div class="grid3" style="margin-top:12px">
+  <div class="card"><h3>Model memory</h3><p class="sub">GB, model loaded on the GPU</p><div id="ch-mem"></div></div>
+  <div class="card"><h3>Peak GPU memory in training</h3><p class="sub">GB</p><div id="ch-peak"></div></div>
+  <div class="card"><h3>Training time</h3><p class="sub">minutes, 8 epochs</p><div id="ch-time"></div></div>
+</div>
+
+<!-- ======================= EVALUATION CHARTS ======================= -->
+<h2>Evaluation on 100 test questions</h2>
+<div class="legend"><span style="--c:var(--base)">Base (no training)</span><span style="--c:var(--lora)">LoRA</span><span style="--c:var(--qlora)">QLoRA</span></div>
+<div class="grid5">
+  <div class="card"><h3>BLEU</h3><p class="sub">0–100</p><div id="ch-bleu"></div></div>
+  <div class="card"><h3>ROUGE-1</h3><p class="sub">0–1</p><div id="ch-r1"></div></div>
+  <div class="card"><h3>ROUGE-2</h3><p class="sub">0–1</p><div id="ch-r2"></div></div>
+  <div class="card"><h3>ROUGE-L</h3><p class="sub">0–1</p><div id="ch-rl"></div></div>
+  <div class="card"><h3>BERTScore F1</h3><p class="sub">0–1</p><div id="ch-bert"></div></div>
+</div>
+
+<h2>Inference speed</h2>
+<div class="card">
+  <h3>Seconds per answer (100 test questions)</h3>
+  <p class="sub">Hugging Face <code>generate()</code> vs vLLM, same GPU</p>
+  <div id="ch-speed"></div>
+</div>
+
+<h2>Final model</h2>
+<div class="choice">
+  <b>LoRA</b> is the deployed model.
+  <ul>
+    <li>best validation loss (0.5182 vs 0.5223) and the same BLEU / ROUGE / BERTScore as QLoRA</li>
+    <li>no invented details in 100 answers; uses placeholders instead of fake data (base model invented an email and a phone)</li>
+    <li>faster: training 76 vs 99 min, answers 3.94 vs 5.16 s with generate</li>
+    <li>QLoRA is the better choice only if GPU memory is the limit (−49 % model memory)</li>
+  </ul>
+</div>
+
+</main>
+<div id="tip"></div>
+
+<script>
+// ===================== data (from results/ and the notebooks) =====================
+const DATA = {
+  categories: {"ACCOUNT": 5986, "ORDER": 3988, "REFUND": 2992, "INVOICE": 1999, "CONTACT": 1999, "PAYMENT": 1998, "FEEDBACK": 1997, "DELIVERY": 1994, "SHIPPING": 1970, "SUBSCRIPTION": 999, "CANCEL": 950},
+  tokensHist: [[50, 75, 107], [75, 100, 1088], [100, 125, 3511], [125, 150, 7557], [150, 175, 5321], [175, 200, 2372], [200, 225, 1846], [225, 250, 1736], [250, 275, 1073], [275, 300, 753], [300, 325, 449], [325, 350, 179], [350, 375, 243], [375, 400, 290], [400, 425, 186], [425, 450, 94], [450, 475, 43], [475, 500, 17], [500, 525, 6], [525, 550, 1]],
+  trainLoss: {lora: [0.68, 0.5407, 0.508, 0.4847, 0.4642, 0.4455, 0.429, 0.415], qlora: [0.6875, 0.5475, 0.5154, 0.4949, 0.4788, 0.4667, 0.4585, 0.4537]},
+  evalLoss: {lora: [0.568, 0.5387, 0.5271, 0.5201, 0.519, 0.5182, 0.522, 0.5263], qlora: [0.5753, 0.5447, 0.5329, 0.5261, 0.5239, 0.5223, 0.523, 0.5236]},
+  metrics: {
+    base:  {bleu: 6.66,  rouge1: 0.391,  rouge2: 0.1135, rougeL: 0.2206, bert: 0.873},
+    lora:  {bleu: 30.9,  rouge1: 0.5953, rouge2: 0.3149, rougeL: 0.4243, bert: 0.9208},
+    qlora: {bleu: 30.61, rouge1: 0.5984, rouge2: 0.3199, rougeL: 0.422,  bert: 0.9211},
+  },
+  stats: {lora: {mem: 3.09, peak: 4.21, time: 76.3}, qlora: {mem: 1.59, peak: 3.55, time: 99.0}},
+  speed: [
+    ['generate · base', 1.87, 'base'], ['generate · LoRA', 3.94, 'lora'], ['generate · QLoRA', 5.16, 'qlora'],
+    ['vLLM · LoRA, one by one', 0.68, 'lora'], ['vLLM · LoRA, 16 in parallel', 0.046, 'lora'],
+  ],
+};
+const NAMES = {base: 'Base', lora: 'LoRA', qlora: 'QLoRA'};
+
+// ===================== pipeline popover =====================
+const pipeline = document.getElementById('pipeline');
+const pop = document.getElementById('popover');
+let hideTimer = null, pinned = null;
+
+function showDetails(step) {
+  clearTimeout(hideTimer);
+  document.querySelectorAll('.step.active').forEach((s) => s.classList.remove('active'));
+  step.classList.add('active');
+  pop.innerHTML = document.getElementById('d-' + step.dataset.d).innerHTML;
+  pop.classList.add('open');
+  // place it under the step, kept inside the pipeline box
+  const box = pipeline.getBoundingClientRect(), r = step.getBoundingClientRect();
+  let left = r.left - box.left;
+  left = Math.max(0, Math.min(left, box.width - pop.offsetWidth));
+  pop.style.left = left + 'px';
+  pop.style.top = (r.bottom - box.top + 8) + 'px';
+}
+function hideDetails() {
+  if (pinned) return;
+  hideTimer = setTimeout(() => {
+    pop.classList.remove('open');
+    document.querySelectorAll('.step.active').forEach((s) => s.classList.remove('active'));
+  }, 200);
+}
+document.querySelectorAll('.step').forEach((step) => {
+  step.addEventListener('mouseenter', () => { if (!pinned) showDetails(step); });
+  step.addEventListener('mouseleave', hideDetails);
+  step.addEventListener('focus', () => showDetails(step));
+  step.addEventListener('click', (e) => {   // click pins the details open (touch screens)
+    e.stopPropagation();
+    pinned = pinned === step ? null : step;
+    showDetails(step);
+  });
+});
+pop.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+pop.addEventListener('mouseleave', hideDetails);
+pop.addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => { pinned = null; hideDetails(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { pinned = null; hideDetails(); } });
+
+// ===================== tiny SVG chart helpers =====================
+const tip = document.getElementById('tip');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function showTip(evt, html) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const x = Math.min(evt.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (evt.clientY + 14) + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+function hoverable(node, html) {
+  node.addEventListener('mousemove', (e) => showTip(e, html));
+  node.addEventListener('mouseleave', hideTip);
+}
+const fmt = (v) => v >= 1000 ? v.toLocaleString('en-US') : (Number.isInteger(v) ? String(v) : String(+v.toFixed(4)));
+// rounded end on the value side, square at the baseline
+function barPath(x, y, w, h, horizontal) {
+  const r = Math.min(4, horizontal ? h / 2 : w / 2, horizontal ? w : h);
+  if (horizontal) return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+}
+function addTable(container, header, rows) {
+  const d = document.createElement('details');
+  d.innerHTML = '<summary>data table</summary><table><tr>' + header.map((h) => `<th>${h}</th>`).join('') + '</tr>' +
+    rows.map((r) => '<tr>' + r.map((c) => `<td>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+  container.appendChild(d);
+}
+
+// horizontal bars: items = [{label, value, color, text}]
+function hbar(id, items, opts = {}) {
+  const box = document.getElementById(id);
+  const labelW = opts.labelW || 110, W = opts.W || 440, rowH = opts.rowH || 22, gap = opts.gap || 6;
+  const H = items.length * (rowH + gap);
+  const max = opts.max || Math.max(...items.map((d) => d.value));
+  const plotW = W - labelW - 60;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img'}, box);
+  items.forEach((d, i) => {
+    const y = i * (rowH + gap), w = Math.max(2, d.value / max * plotW);
+    el('text', {x: labelW - 8, y: y + rowH / 2 + 4, 'text-anchor': 'end'}, svg).textContent = d.label;
+    const p = el('path', {d: barPath(labelW, y, w, rowH, true), fill: d.color}, svg);
+    el('text', {x: labelW + w + 6, y: y + rowH / 2 + 4, class: 'val'}, svg).textContent = d.text || fmt(d.value);
+    const hit = el('rect', {x: 0, y: y - gap / 2, width: W, height: rowH + gap, fill: 'transparent'}, svg);
+    hoverable(hit, `<b>${d.label}</b><br>${d.text || fmt(d.value)}`);
+  });
+  addTable(box, opts.header || ['', 'value'], items.map((d) => [d.label, d.text || fmt(d.value)]));
+}
+
+// vertical bars for one metric: 3 models side by side
+function vbars(id, items, opts = {}) {
+  const box = document.getElementById(id);
+  const W = 200, H = 150, top = 18, bottom = 22, barW = 34, gap = 2;
+  const max = opts.max, plotH = H - top - bottom;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img'}, box);
+  el('line', {x1: 10, x2: W - 10, y1: H - bottom, y2: H - bottom, class: 'axis'}, svg);
+  const total = items.length * barW + (items.length - 1) * gap;
+  items.forEach((d, i) => {
+    const x = (W - total) / 2 + i * (barW + gap), h = Math.max(2, d.value / max * plotH), y = H - bottom - h;
+    el('path', {d: barPath(x, y, barW, h, false), fill: d.color}, svg);
+    el('text', {x: x + barW / 2, y: y - 5, 'text-anchor': 'middle', class: 'val'}, svg).textContent = d.text || fmt(d.value);
+    el('text', {x: x + barW / 2, y: H - 7, 'text-anchor': 'middle'}, svg).textContent = d.label;
+    const hit = el('rect', {x: x - 4, y: top - 10, width: barW + 8, height: plotH + 10, fill: 'transparent'}, svg);
+    hoverable(hit, `<b>${d.label}</b><br>${d.text || fmt(d.value)}`);
+  });
+}
+
+// columns for the histogram
+function histogram(id, bins) {
+  const box = document.getElementById(id);
+  const W = 440, H = 220, left = 44, bottom = 26, top = 10;
+  const max = Math.max(...bins.map((b) => b[2])), plotW = W - left - 10, plotH = H - top - bottom;
+  const colW = plotW / bins.length;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img'}, box);
+  [0, 2500, 5000, 7500].forEach((v) => {
+    const y = H - bottom - v / max * plotH;
+    el('line', {x1: left, x2: W - 10, y1: y, y2: y, class: 'grid'}, svg);
+    el('text', {x: left - 6, y: y + 4, 'text-anchor': 'end'}, svg).textContent = v.toLocaleString('en-US');
+  });
+  bins.forEach((b, i) => {
+    const h = Math.max(1, b[2] / max * plotH), x = left + i * colW;
+    el('path', {d: barPath(x + 1, H - bottom - h, colW - 2, h, false), fill: 'var(--single)'}, svg);
+    if (i % 4 === 0) el('text', {x: x, y: H - 8, 'text-anchor': 'middle'}, svg).textContent = b[0];
+    const hit = el('rect', {x: x, y: top, width: colW, height: plotH, fill: 'transparent'}, svg);
+    hoverable(hit, `<b>${b[0]}–${b[1]} tokens</b><br>${b[2].toLocaleString('en-US')} conversations`);
+  });
+  el('text', {x: W - 10, y: H - 8, 'text-anchor': 'end'}, svg).textContent = 'tokens';
+  addTable(box, ['tokens', 'conversations'], bins.map((b) => [`${b[0]}–${b[1]}`, b[2].toLocaleString('en-US')]));
+}
+
+// line chart with crosshair: series = {key: [values per epoch]}
+function lines(id, series, opts = {}) {
+  const box = document.getElementById(id);
+  const W = 440, H = 230, left = 44, right = 54, top = 14, bottom = 28;
+  const all = Object.values(series).flat();
+  const min = opts.min, max = opts.max, n = Object.values(series)[0].length;
+  const plotW = W - left - right, plotH = H - top - bottom;
+  const X = (i) => left + i / (n - 1) * plotW, Y = (v) => top + (max - v) / (max - min) * plotH;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img'}, box);
+  opts.ticks.forEach((v) => {
+    el('line', {x1: left, x2: W - right, y1: Y(v), y2: Y(v), class: 'grid'}, svg);
+    el('text', {x: left - 6, y: Y(v) + 4, 'text-anchor': 'end'}, svg).textContent = v.toFixed(2);
+  });
+  for (let i = 0; i < n; i++) el('text', {x: X(i), y: H - 8, 'text-anchor': 'middle'}, svg).textContent = i + 1;
+  el('text', {x: W - right, y: H - 8, 'text-anchor': 'start', dx: 8}, svg).textContent = 'epoch';
+  Object.entries(series).forEach(([k, vals]) => {
+    el('polyline', {points: vals.map((v, i) => `${X(i)},${Y(v)}`).join(' '), fill: 'none', stroke: `var(--${k})`, 'stroke-width': 2, 'stroke-linejoin': 'round'}, svg);
+    vals.forEach((v, i) => el('circle', {cx: X(i), cy: Y(v), r: 3.5, fill: `var(--${k})`, stroke: 'var(--surface)', 'stroke-width': 2}, svg));
+    // name at the end of the line
+    el('text', {x: X(n - 1) + 8, y: Y(vals[n - 1]) + 4 + (opts.endShift ? opts.endShift[k] : 0), class: 'val'}, svg).textContent = NAMES[k];
+  });
+  if (opts.best) {   // mark the kept epoch
+    const bx = X(opts.best - 1);
+    el('line', {x1: bx, x2: bx, y1: top, y2: H - bottom, stroke: 'var(--text-2)', 'stroke-dasharray': '3 3'}, svg);
+    el('text', {x: bx + 4, y: top + 10}, svg).textContent = 'best epoch (kept)';
+  }
+  // crosshair + tooltip
+  const cross = el('line', {y1: top, y2: H - bottom, stroke: 'var(--text-2)', 'stroke-width': 1, visibility: 'hidden'}, svg);
+  const hit = el('rect', {x: left, y: top, width: plotW, height: plotH, fill: 'transparent'}, svg);
+  hit.addEventListener('mousemove', (e) => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const i = Math.max(0, Math.min(n - 1, Math.round((p.x - left) / plotW * (n - 1))));
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    showTip(e, `<b>epoch ${i + 1}</b><br>` + Object.entries(series).map(([k, v]) => `${NAMES[k]}: ${v[i].toFixed(4)}`).join('<br>'));
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  addTable(box, ['epoch', ...Object.keys(series).map((k) => NAMES[k])],
+    Array.from({length: n}, (_, i) => [i + 1, ...Object.values(series).map((v) => v[i].toFixed(4))]));
+}
+
+// ===================== draw =====================
+hbar('ch-cat', Object.entries(DATA.categories).map(([k, v]) => ({label: k, value: v, color: 'var(--single)'})),
+  {header: ['category', 'conversations'], rowH: 18, gap: 5});
+histogram('ch-tok', DATA.tokensHist);
+
+lines('ch-train', DATA.trainLoss, {min: 0.40, max: 0.70, ticks: [0.40, 0.50, 0.60, 0.70], endShift: {lora: 4, qlora: -4}});
+lines('ch-val', DATA.evalLoss, {min: 0.51, max: 0.58, ticks: [0.52, 0.54, 0.56, 0.58], best: 6, endShift: {lora: -7, qlora: 7}});
+
+[['ch-mem', 'mem', ' GB'], ['ch-peak', 'peak', ' GB'], ['ch-time', 'time', ' min']].forEach(([id, key, unit]) =>
+  hbar(id, ['lora', 'qlora'].map((m) => ({label: NAMES[m], value: DATA.stats[m][key], color: `var(--${m})`, text: DATA.stats[m][key] + unit})),
+    {labelW: 50, rowH: 24, W: 300, header: ['model', key]}));
+
+[['ch-bleu', 'bleu', 100], ['ch-r1', 'rouge1', 1], ['ch-r2', 'rouge2', 1], ['ch-rl', 'rougeL', 1], ['ch-bert', 'bert', 1]].forEach(([id, key, max]) => {
+  vbars(id, ['base', 'lora', 'qlora'].map((m) => ({label: NAMES[m], value: DATA.metrics[m][key], color: `var(--${m})`,
+    text: max === 100 ? DATA.metrics[m][key].toFixed(1) : DATA.metrics[m][key].toFixed(3)})), {max: key === 'bleu' ? 40 : 1});
+});
+addTable(document.getElementById('ch-bert').parentElement, ['model', 'BLEU', 'ROUGE-1', 'ROUGE-2', 'ROUGE-L', 'BERTScore'],
+  ['base', 'lora', 'qlora'].map((m) => [NAMES[m], ...Object.values(DATA.metrics[m])]));
+
+hbar('ch-speed', DATA.speed.map(([label, v, m]) => ({label, value: v, color: `var(--${m})`, text: v < 0.1 ? v.toFixed(3) + ' s' : v.toFixed(2) + ' s'})),
+  {labelW: 170, rowH: 24, W: 820, header: ['method', 'seconds per answer']});
+</script>
+</body>
+</html>

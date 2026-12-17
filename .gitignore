@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+data/*.jsonl
+results/*/final_adapter/tokenizer.json
+vast_upload.zip
+PROGRESS.md
