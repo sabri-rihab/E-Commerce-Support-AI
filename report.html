@@ -131,6 +131,14 @@
   .choice { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--lora); border-radius: 12px; padding: 14px 18px; }
   .choice ul { margin: 6px 0 0; padding-left: 18px; }
 
+  /* ---------- live demo ---------- */
+  .demo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .demo .machine ol { margin: 0; padding-left: 20px; font-size: 13.5px; }
+  .demo .machine li { margin-bottom: 10px; }
+  .demo .machine li pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-all; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--code-bg); color: var(--text-2); margin-left: 6px; font-weight: 400; }
+  @media (max-width: 900px) { .demo { grid-template-columns: 1fr; } }
+
   @media (max-width: 900px) {
     .pipeline { grid-template-columns: repeat(2, 1fr); }
     .step::after, .step::before { display: none; }
@@ -142,7 +150,7 @@
 <main>
 
 <h1>E-Commerce Support AI</h1>
-<p class="lead">Fine-tuning <b>Qwen2.5-1.5B-Instruct</b> on the Bitext customer-support dataset with <b>LoRA</b> and <b>QLoRA</b>, then serving it with <b>vLLM</b>.</p>
+<p class="lead">Fine-tuning <b>Qwen2.5-1.5B-Instruct</b> on the Bitext customer-support dataset with <b>LoRA</b> and <b>QLoRA</b>, then serving it with <b>vLLM</b>. · <a href="#demo" style="color:var(--accent)">Live demo steps ↓</a></p>
 
 <div class="tiles">
   <div class="tile"><div class="num">26,872</div><div class="lbl">conversations · 11 categories · 27 intents</div></div>
@@ -482,6 +490,75 @@ vllm serve final_model --served-model-name support-bot --port 8000 \
     <li>faster: training 76 vs 99 min, answers 3.94 vs 5.16 s with generate</li>
     <li>QLoRA is the better choice only if GPU memory is the limit (−49 % model memory)</li>
   </ul>
+</div>
+
+<!-- ======================= LIVE DEMO ======================= -->
+<h2 id="demo">Live demo</h2>
+<p class="hint">About 15 minutes. The PC has no GPU, so the model runs on a rented Vast.ai GPU and the PC talks to it through an SSH tunnel.
+In the commands, replace <code>PORT</code> and <code>IP</code> with the values of your instance.</p>
+
+<div class="demo">
+  <div class="machine">
+    <h3>1 · Rent the GPU <span class="tag">vast.ai website</span></h3>
+    <ol>
+      <li><b>Templates</b> → <b>PyTorch (Vast)</b>, disk <b>40 GB</b> → <b>Search</b> → 1x RTX 4090 or 5090 → <b>Rent</b>.</li>
+      <li>On the instance card, click 🔑 and add the SSH key (content of <code>C:\Users\rihab\.ssh\id_ed25519.pub</code>).</li>
+      <li>Get <code>PORT</code> and <code>IP</code>: click <code>&gt;_</code> on the instance card (line <code>ssh -p PORT root@IP</code>).</li>
+    </ol>
+
+    <h3 style="margin-top:14px">2 · Send the model <span class="tag">PC · PowerShell, project folder</span></h3>
+    <ol>
+      <li><pre>ssh -p PORT root@IP "mkdir -p /workspace/outputs/lora"
+scp -P PORT deployment/merge_model.py root@IP:/workspace/
+scp -P PORT -r results/lora/final_adapter root@IP:/workspace/outputs/lora/</pre></li>
+    </ol>
+
+    <h3 style="margin-top:14px">3 · Start the API <span class="tag">Vast.ai · <code>ssh -p PORT root@IP</code></span></h3>
+    <ol>
+      <li>Merge the LoRA adapter into Qwen (1 min):
+        <pre>cd /workspace
+pip install transformers peft accelerate
+python merge_model.py lora</pre></li>
+      <li>Install vLLM in its own environment (~5 min):
+        <pre>uv venv /venv/vllm --python 3.12
+uv pip install --python /venv/vllm/bin/python vllm</pre></li>
+      <li>Start the server and wait for <code>Application startup complete</code>:
+        <pre>tmux new -s serve
+/venv/vllm/bin/vllm serve final_model --served-model-name support-bot --port 8000 --api-key support-key-123 --max-model-len 2048 --gpu-memory-utilization 0.8 --allowed-origins '["http://localhost:5500"]'</pre></li>
+      <li>Leave it running: <code>Ctrl+B</code>, then <code>D</code>.</li>
+    </ol>
+  </div>
+
+  <div class="machine">
+    <h3>4 · Open the chat <span class="tag">PC</span></h3>
+    <ol>
+      <li><b>PowerShell window 1</b>: tunnel (PC port 8001 → Vast.ai port 8000). Keep it open.
+        <pre>ssh -p PORT root@IP -N -L 8001:localhost:8000</pre></li>
+      <li><b>PowerShell window 2</b>, project folder: serve the chat page. Keep it open.
+        <pre>venv\Scripts\python.exe -m http.server 5500 --directory deployment</pre></li>
+      <li>Browser: <b>http://localhost:5500/chat.html</b>. The badge at the top right must say <b>server online</b>.</li>
+    </ol>
+
+    <h3 style="margin-top:14px">Optional, during the demo <span class="tag">PC · window 3</span></h3>
+    <ol>
+      <li>API test (3 questions):
+        <pre>venv\Scripts\python.exe deployment\api_test.py</pre></li>
+      <li>Speed test (100 questions, one by one vs 16 in parallel):
+        <pre>venv\Scripts\python.exe deployment\benchmark_vllm.py</pre></li>
+    </ol>
+
+    <h3 style="margin-top:14px">5 · After the demo <span class="tag">vast.ai website</span></h3>
+    <ol>
+      <li><b>Instances</b> → 🗑 <b>Destroy</b> (costs ~$0.6/hour while it runs). Nothing is lost: the adapters are in <code>results/</code> and on GitHub.</li>
+    </ol>
+
+    <h3 style="margin-top:14px">If something does not work</h3>
+    <ol>
+      <li><b>server offline</b> in the chat: window 1 (tunnel) closed, or vLLM not started → <code>tmux attach -t serve</code> on Vast.ai.</li>
+      <li><b>Address already in use</b> on 8001 or 5500: use another number in the command <b>and</b> in <code>chat.html</code> / <code>--allowed-origins</code>.</li>
+      <li><b>Disallowed CORS origin</b>: open the page through <code>http://localhost:5500</code>, not by double-clicking the file.</li>
+    </ol>
+  </div>
 </div>
 
 </main>
